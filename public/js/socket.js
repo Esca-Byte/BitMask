@@ -14,6 +14,11 @@ const BitMaskSocket = (() => {
 
     manuallyDisconnected = false;
 
+    if (typeof io !== 'function') {
+      handlers.onRelayUnavailable?.();
+      return;
+    }
+
     const serverUrl = window.BitMaskConfig?.serverUrl || (
       window.BitMaskConfig?.isNative ? '' : window.location.origin
     );
@@ -161,73 +166,50 @@ const BitMaskSocket = (() => {
     });
   }
 
-  function connectToPeer(targetPeerId, inviteToken = null) {
-    return waitForReady().then(() => new Promise((resolve, reject) => {
-      socket.emit('connect-to-peer', { targetPeerId, inviteToken }, (res) => {
+  function emitAck(event, payload) {
+    return new Promise((resolve, reject) => {
+      if (!socket) return reject(new Error('Not connected'));
+      socket.emit(event, payload, (res) => {
         if (res?.error) reject(new Error(res.error));
         else resolve(res);
       });
-    }));
+    });
+  }
+
+  function emitWithReady(event, payload) {
+    return waitForReady().then(() => emitAck(event, payload));
+  }
+
+  function connectToPeer(targetPeerId, inviteToken = null) {
+    return emitWithReady('connect-to-peer', { targetPeerId, inviteToken });
   }
 
   function createRoom() {
-    return waitForReady().then(() => new Promise((resolve, reject) => {
-      socket.emit('create-room', {}, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    }));
+    return emitWithReady('create-room', {});
   }
 
   function createInvite(kind = 'peer', options = {}) {
-    return waitForReady().then(() => new Promise((resolve, reject) => {
-      socket.emit('create-invite', {
-        kind,
-        roomId: options.roomId || null,
-        ttlMs: options.ttlMs,
-      }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    }));
+    return emitWithReady('create-invite', {
+      kind,
+      roomId: options.roomId || null,
+      ttlMs: options.ttlMs,
+    });
   }
 
   function redeemInvite(token) {
-    return waitForReady().then(() => new Promise((resolve, reject) => {
-      socket.emit('redeem-invite', { token }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    }));
+    return emitWithReady('redeem-invite', { token });
   }
 
   function joinRoom(roomCode, inviteToken = null) {
-    return waitForReady().then(() => new Promise((resolve, reject) => {
-      socket.emit('join-room', { roomCode, inviteToken }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    }));
+    return emitWithReady('join-room', { roomCode, inviteToken });
   }
 
   function distributeKey(roomId, targetPeerId, encryptedKey, nonce) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('distribute-key', { roomId, targetPeerId, encryptedKey, nonce }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('distribute-key', { roomId, targetPeerId, encryptedKey, nonce });
   }
 
   function sendMessage(roomId, cipher, nonce, ttl) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('send-message', { roomId, cipher, nonce, ttl }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('send-message', { roomId, cipher, nonce, ttl });
   }
 
   function sendTyping(roomId, isTyping) {
@@ -239,23 +221,11 @@ const BitMaskSocket = (() => {
   }
 
   function closeRoom(roomId) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('close-room', { roomId }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('close-room', { roomId });
   }
 
   function removeRoomMember(roomId, targetPeerId) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('remove-room-member', { roomId, targetPeerId }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('remove-room-member', { roomId, targetPeerId });
   }
 
   function disconnect() {
@@ -283,53 +253,23 @@ const BitMaskSocket = (() => {
   }
 
   function sendFile(roomId, cipher, nonce, metadata, ttl) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('send-file', { roomId, cipher, nonce, metadata, ttl }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('send-file', { roomId, cipher, nonce, metadata, ttl });
   }
 
   function startFile(roomId, metadata, ttl, chunkCount) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('send-file-start', { roomId, metadata, ttl, chunkCount }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('send-file-start', { roomId, metadata, ttl, chunkCount });
   }
 
   function sendFileChunk(roomId, msgId, index, cipher, nonce) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('send-file-chunk', { roomId, msgId, index, cipher, nonce }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('send-file-chunk', { roomId, msgId, index, cipher, nonce });
   }
 
   function completeFile(roomId, msgId) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('send-file-complete', { roomId, msgId }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('send-file-complete', { roomId, msgId });
   }
 
   function cancelFile(roomId, msgId) {
-    return new Promise((resolve, reject) => {
-      if (!socket) return reject(new Error('Not connected'));
-      socket.emit('send-file-cancel', { roomId, msgId }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else resolve(res);
-      });
-    });
+    return emitAck('send-file-cancel', { roomId, msgId });
   }
 
   function measureLatency() {

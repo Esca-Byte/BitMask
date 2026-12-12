@@ -37,12 +37,6 @@
 | **Installable App** | Use BitMask as a Progressive Web App on supported browsers, with mobile install guidance. |
 | **Responsive Mobile UI** | Touch-friendly spacing, safe-area support, and layouts designed for phones. |
 
-## Screenshots
-
-
-![alt text](image.png)
-
-![alt text](image-1.png)
 ## Architecture
 
 ```
@@ -133,22 +127,29 @@ BitMask/
 ├── package.json
 ├── .env                       # Environment config (gitignored)
 ├── .gitignore
-└── public/
-    ├── index.html             # Single-page app (landing + chat + modals)
-    ├── brand/bitmasklogo.png  # Official BitMask logo artwork
-    ├── icons/                 # PWA, Apple, and Android-compatible app icons
+├── public/
+    ├── index.html             # Single-page app (landing + unlock + chat + modals)
     ├── privacy.html           # Privacy Policy
     ├── terms.html             # Terms of Service
+    ├── manifest.json          # PWA manifest
+    ├── sw.js                  # Service worker (network-first app shell + offline cache)
+    ├── brand/bitmasklogo.png  # Official BitMask logo artwork
+    ├── assets/plates/         # Seamless limestone ground texture
+    ├── fonts/                 # Self-hosted WOFF2 typography (Cairo, Archivo, Inclusive Sans, DM Mono)
+    ├── icons/                 # PWA, Apple, and Android-compatible app icons
     ├── css/
-    │   ├── style.css          # Dark theme — all app styles
+    │   ├── style.css          # Swiss Dispatch daylight design system styles
     │   └── legal.css          # Privacy & Terms page styles
     └── js/
         ├── app.js             # Main controller — UI, chat, file sharing
+        ├── config.js          # Runtime & Capacitor server URL resolution
         ├── crypto.js          # E2EE — ECDH key exchange, AES-GCM encrypt/decrypt
-        ├── socket.js          # Socket.io client wrapper
         ├── identity.js        # Persistence — Remember Me, Export/Import, Passphrase Lock
         ├── notifications.js   # Sound notifications via Web Audio API
-        └── qrcode.js          # QR code generator (self-contained, no deps)
+        ├── panic.js           # Instant Panic Wipe shortcut handler
+        ├── qrcode.js          # QR code generator (self-contained, no deps)
+        ├── socket.js          # Socket.io client wrapper
+        └── webrtc.js          # 1:1 E2EE WebRTC voice/video calls & diagnostics
 ```
 
 ## How It Works

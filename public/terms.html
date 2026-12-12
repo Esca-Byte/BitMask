@@ -1,39 +1,45 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Terms of Service — BitMask</title>
   <meta name="description" content="Read the rules, limitations, and responsibilities that apply when using the BitMask encrypted chat service." />
-  <meta name="theme-color" content="#1d1511" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css" />
-  <link rel="stylesheet" href="/css/app-redesign.css" />
-  <link rel="stylesheet" href="/css/legal.css" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <meta name="theme-color" content="#0f1215" />
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/legal.css" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
 </head>
 <body>
   <a class="skip-link" href="#legal-main">Skip to terms content</a>
   <div class="legal-page">
 
     <nav class="legal-nav">
-      <a href="/" class="legal-back">
+      <a href="index.html" class="legal-back">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
           <path d="M15 10H3m0 0l5-5M3 10l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         Back to BitMask
       </a>
       <div class="legal-nav-links">
-        <a href="/privacy.html">Privacy Policy</a>
-        <a href="/terms.html" class="active">Terms of Service</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html" class="active">Terms of Service</a>
+        <button data-theme-toggle type="button" class="theme-toggle-btn" aria-pressed="true" aria-label="Switch to daylight theme">
+          <svg class="theme-icon-sun hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <span class="theme-toggle-label">Midnight</span>
+        </button>
       </div>
     </nav>
 
     <header class="legal-header">
-      <div class="legal-kicker"><span class="legal-kicker-dot"></span> BitMask / Service terms</div>
       <h1>Terms of Service</h1>
       <p class="legal-updated">Last updated: March 1, 2026</p>
     </header>
@@ -196,7 +202,7 @@
 
       <section>
         <h2>18. Contact</h2>
-        <p>For questions about these Terms, you can open an issue on our <a href="https://github.com/Esca-Byte/BitMask" style="color: var(--accent);">GitHub repository</a>.</p>
+        <p>For questions about these Terms, you can open an issue on our <a href="https://github.com/Esca-Byte/BitMask">GitHub repository</a>.</p>
       </section>
 
     </main>

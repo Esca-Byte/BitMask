@@ -253,7 +253,15 @@ class BitMaskCallController {
       avatarEl.innerHTML = typeIcon;
     }
     if (descEl) {
-      descEl.innerHTML = `Peer <span id="incoming-caller-id">${fromPeerId.slice(0, 6)}...</span> is requesting an encrypted <strong>${typeLabel}</strong>.`;
+      descEl.replaceChildren();
+      descEl.append('Peer ');
+      const idSpan = document.createElement('span');
+      idSpan.id = 'incoming-caller-id';
+      idSpan.textContent = `${fromPeerId.slice(0, 6)}...`;
+      descEl.append(idSpan, ' is requesting an encrypted ');
+      const typeStrong = document.createElement('strong');
+      typeStrong.textContent = typeLabel;
+      descEl.append(typeStrong, '.');
     } else if (callerSpan) {
       callerSpan.textContent = fromPeerId.slice(0, 6) + '...';
     }
@@ -719,49 +727,59 @@ class BitMaskCallController {
     this.startVoiceWaveAnimation();
   }
 
-  // ── Siri-style animated glowing voice visualizer ──────────
+  // ── Acoustic ink visualizer (Daylight & Midnight theme aware) ──
   startVoiceWaveAnimation() {
     this.stopVoiceWaveAnimation();
     const canvas = document.getElementById('voice-wave-canvas');
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let phase = 0;
-    this.isWaveAnimating = true;
+    this.isWaveAnimating = !prefersReducedMotion;
 
     canvas.width = 280;
     canvas.height = 80;
 
-    const renderWave = () => {
-      if (!this.isWaveAnimating) return;
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      const waves = [
-        { amplitude: 18, frequency: 0.03, color: 'rgba(181, 234, 226, 0.55)', phaseOffset: 0 },
-        { amplitude: 12, frequency: 0.05, color: 'rgba(79, 172, 254, 0.35)', phaseOffset: Math.PI / 2.5 },
-        { amplitude: 8, frequency: 0.02, color: 'rgba(0, 255, 178, 0.3)', phaseOffset: -Math.PI / 3 }
+    const getPalette = () => {
+      const s = getComputedStyle(document.documentElement);
+      return [
+        { amplitude: 16, frequency: 0.03, width: 2.2, color: s.getPropertyValue('--emerald-accent').trim() || '#195848', alpha: 0.9, phaseOffset: 0 },
+        { amplitude: 10, frequency: 0.048, width: 1.5, color: s.getPropertyValue('--ochre').trim() || '#955607', alpha: 0.72, phaseOffset: Math.PI / 2.5 },
+        { amplitude: 6, frequency: 0.022, width: 1.1, color: s.getPropertyValue('--ink-muted').trim() || '#6e6962', alpha: 0.55, phaseOffset: -Math.PI / 3 }
       ];
+    };
+
+    const drawFrame = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const waves = getPalette();
 
       waves.forEach((w) => {
+        ctx.save();
+        ctx.globalAlpha = w.alpha;
         ctx.beginPath();
         ctx.strokeStyle = w.color;
-        ctx.lineWidth = w === waves[0] ? 3.5 : 1.5;
-        ctx.shadowColor = w.color;
-        ctx.shadowBlur = 12;
+        ctx.lineWidth = w.width;
 
         for (let x = 0; x < canvas.width; x++) {
           const y = canvas.height / 2 + Math.sin(x * w.frequency + phase + w.phaseOffset) * w.amplitude;
-          if (x === 0) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
         ctx.stroke();
+        ctx.restore();
       });
+    };
 
-      phase += 0.05;
+    if (prefersReducedMotion) {
+      drawFrame();
+      return;
+    }
+
+    const renderWave = () => {
+      if (!this.isWaveAnimating) return;
+      drawFrame();
+      phase += 0.045;
       this.waveAnimationFrame = requestAnimationFrame(renderWave);
     };
 

@@ -9,8 +9,8 @@
   "dir": "ltr",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1d1511",
-  "theme_color": "#1d1511",
+  "background_color": "#0f1215",
+  "theme_color": "#0f1215",
   "prefer_related_applications": false,
   "icons": [
     {

@@ -43,22 +43,6 @@ const BitMaskCrypto = (() => {
     );
   }
 
-  /**
-   * Create a stable, human-comparable fingerprint for a public key.
-   * The fingerprint is derived from the raw P-256 public key bytes and
-   * never from the display Peer ID.
-   */
-  async function fingerprintPublicKey(base64Key) {
-    if (typeof base64Key !== 'string' || !base64Key) {
-      throw new Error('Public key required for fingerprinting.');
-    }
-    const digest = await crypto.subtle.digest('SHA-256', base64ToBuffer(base64Key));
-    return Array.from(new Uint8Array(digest))
-      .map(byte => byte.toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase();
-  }
-
   // ── Key Derivation ─────────────────────────────────────────
 
   /**
@@ -256,7 +240,6 @@ const BitMaskCrypto = (() => {
     generateKeyPair,
     exportPublicKey,
     importPublicKey,
-    fingerprintPublicKey,
     deriveSharedKey,
     encrypt,
     decrypt,
