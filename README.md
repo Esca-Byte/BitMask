@@ -31,8 +31,8 @@
 | **Sound Notifications** | Web Audio API synthesized sounds for messages, connections, and self-destruct events. |
 | **Zero Knowledge** | No accounts, no databases, no cookies, no analytics. Server state lives in RAM only. |
 | **Real-Time** | WebSocket-powered via Socket.io with typing indicators, connection quality, and instant delivery. |
-| **Ephemeral Actions** | Encrypted replies and short-lived reactions disappear with the message session. |
-| **QR Scanner** | Scan a peer ID or room invite with a mobile camera, or choose a QR image from the device. |
+| **Ephemeral Actions** | Encrypted replies (including touch swipe-right), one emoji reaction per user with counts, and top-right message copy. |
+| **QR Scanner** | Scan a peer ID or room invite with your device camera. |
 | **One-Time Invites** | Share expiring, single-use peer and group-room invite links or QR codes. |
 | **Installable App** | Use BitMask as a Progressive Web App on supported browsers, with mobile install guidance. |
 | **Responsive Mobile UI** | Touch-friendly spacing, safe-area support, and layouts designed for phones. |
@@ -176,7 +176,7 @@ Files (up to 25 MB) are read as `ArrayBuffer`, encrypted chunk-by-chunk with AES
 Create a room → get a **6-character room code** → share it → others join. The host generates and distributes an AES-256 group key encrypted per-member via ECDH. Up to **20 members** per room. Automatic host transfer if the host leaves. Sender labels, multi-peer typing indicators, and member list are all included.
 
 ### 7. Ephemeral Replies & Reactions
-Text payloads support encrypted reply references and short-lived text reactions. They travel over the same encrypted message channel, are never stored separately, and disappear with the message session.
+Text payloads support encrypted reply references and one emoji reaction per user per message with live counts. They travel over the same encrypted message channel, are never stored separately, and vanish when timers expire.
 
 ## Security Design
 

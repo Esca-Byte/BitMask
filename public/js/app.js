@@ -120,12 +120,36 @@ const BitMaskApp = (() => {
     if (reRegister) {
       updatePeerIdDisplay();
       try {
-        await BitMaskSocket.register(peerId, publicKeyBase64);
+        await registerWithCollisionRecovery();
         showToast('New identity generated.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
     }
+  }
+
+  async function registerWithCollisionRecovery(maxAttempts = 6) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        await BitMaskSocket.register(peerId, publicKeyBase64);
+        return attempt > 0;
+      } catch (err) {
+        const isCollision = err?.code === 'PEER_ID_COLLISION' || /collision/i.test(err?.message || '');
+        if (!isCollision || attempt === maxAttempts - 1) throw err;
+
+        // Avoid overwriting another active tab's remembered localStorage identity.
+        if (BitMaskIdentity.isPersistent()) {
+          BitMaskIdentity.setStorageMode('session');
+          syncRememberMeToggle();
+        }
+        peerId = BitMaskCrypto.generatePeerId();
+        keyPair = await BitMaskCrypto.generateKeyPair();
+        publicKeyBase64 = await BitMaskCrypto.exportPublicKey(keyPair.publicKey);
+        nickname = await BitMaskIdentity.save(peerId, keyPair, publicKeyBase64, nickname);
+        updatePeerIdDisplay();
+      }
+    }
+    return false;
   }
 
   function registerServiceWorker() {
@@ -450,20 +474,24 @@ const BitMaskApp = (() => {
     });
 
     BitMaskSocket.on('onConnect', async ({ reconnected = false } = {}) => {
-      updateStatus('online');
-      updateChatSessionStatus('online');
-      updateRetryButtons(false);
       reconnectToastShown = false;
-      startQualityMonitor();
       try {
-        await BitMaskSocket.register(peerId, publicKeyBase64);
+        const regenerated = await registerWithCollisionRecovery();
+        updateStatus('online');
+        updateChatSessionStatus('online');
+        updateRetryButtons(false);
+        startQualityMonitor();
         if (reconnected) {
           showToast('Connection restored. Rejoining your secure session…', 'success');
           await restoreActiveSession();
+        } else if (regenerated) {
+          showToast('Assigned a fresh Peer ID because the previous ID was active elsewhere.', 'info');
         } else {
           showToast('Identity secured. You are online.', 'success');
         }
       } catch (err) {
+        updateStatus('offline');
+        updateChatSessionStatus('offline');
         showToast(err.message, 'error');
         updateRetryButtons(true);
       }
@@ -516,6 +544,7 @@ const BitMaskApp = (() => {
         connectedPeerId = data.peerId;
         connectedPeerPublicKey = data.peerPublicKey;
         isGroupChat = false;
+        hideInviteQrModals();
         switchToChat(data.peerId);
         broadcastProfileNickname();
         BitMaskSound.playConnect();
@@ -550,6 +579,14 @@ const BitMaskApp = (() => {
       updateMemberCount(data.memberCount);
       updateRoomControlsUI();
       renderMembersList();
+      if ($('#room-created-modal') && !$('#room-created-modal').classList.contains('hidden')) {
+        hideInviteQrModals();
+        if ($('#chat-view')?.classList.contains('hidden')) {
+          switchToGroupChat();
+        }
+      } else if ($('#qr-modal') && !$('#qr-modal').classList.contains('hidden')) {
+        hideInviteQrModals();
+      }
       addSystemMessage(`${getPeerDisplayName(data.peerId, true)} joined the room.`);
       BitMaskSound.playConnect();
 
@@ -975,6 +1012,7 @@ const BitMaskApp = (() => {
         connectedPeerId = targetId;
         connectedPeerPublicKey = res.peerPublicKey;
         isGroupChat = false;
+        hideInviteQrModals();
         switchToChat(targetId);
         broadcastProfileNickname();
         BitMaskSound.playConnect();
@@ -1075,6 +1113,7 @@ const BitMaskApp = (() => {
         }
         groupMembers.set(peerId, { publicKey: publicKeyBase64 });
 
+        hideInviteQrModals();
         switchToGroupChat();
         BitMaskSound.playConnect();
         showToast('Joined group room!', 'success');
@@ -2503,7 +2542,7 @@ const BitMaskApp = (() => {
       } catch {}
 
       if (swipe.locked !== 'x') return;
-      suppressClickUntil = Date.now() + 260;
+      suppressClickUntil = Date.now() + 120;
       resetSwipeVisuals(swipe);
 
       if (!cancelled && (swipe.tx >= REPLY_THRESHOLD || (swipe.tx >= 26 && swipe.vx >= 0.45))) {
@@ -2522,6 +2561,18 @@ const BitMaskApp = (() => {
   function appendMessageActions(el, msgId, text, options = {}) {
     ensureSwipeReplyBadge(el);
 
+    if (options.copyable !== false && typeof text === 'string' && text.length > 0) {
+      el.classList.add('has-copy');
+      const copyButton = document.createElement('button');
+      copyButton.type = 'button';
+      copyButton.className = 'message-copy-btn';
+      copyButton.dataset.messageAction = 'copy';
+      copyButton.title = 'Copy message';
+      copyButton.setAttribute('aria-label', 'Copy message text');
+      copyButton.innerHTML = COPY_ICON_SVG;
+      el.appendChild(copyButton);
+    }
+
     const actions = document.createElement('div');
     actions.className = 'message-actions';
 
@@ -2533,17 +2584,6 @@ const BitMaskApp = (() => {
     replyButton.setAttribute('aria-label', 'Reply to this message');
     replyButton.innerHTML = REPLY_ICON_SVG;
     actions.appendChild(replyButton);
-
-    if (options.copyable !== false && typeof text === 'string' && text.length > 0) {
-      const copyButton = document.createElement('button');
-      copyButton.type = 'button';
-      copyButton.className = 'message-action is-icon';
-      copyButton.dataset.messageAction = 'copy';
-      copyButton.title = 'Copy';
-      copyButton.setAttribute('aria-label', 'Copy message text');
-      copyButton.innerHTML = COPY_ICON_SVG;
-      actions.appendChild(copyButton);
-    }
 
     for (const option of REACTION_OPTIONS) {
       const reactionButton = document.createElement('button');
@@ -2862,10 +2902,31 @@ const BitMaskApp = (() => {
     modal.setAttribute('aria-hidden', 'false');
   }
 
+  function hideInviteQrModals() {
+    stopInviteExpiryTimer();
+    const peerQr = $('#qr-container');
+    if (peerQr) peerQr.innerHTML = '';
+    const roomQr = $('#room-invite-qr-container');
+    if (roomQr) roomQr.innerHTML = '';
+    qrInviteToken = null;
+    qrInvitePayload = null;
+    qrInviteExpiresAt = null;
+    roomInviteToken = null;
+    roomInvitePayload = null;
+    roomInviteExpiresAt = null;
+    closeModal('qr-modal');
+    closeModal('room-created-modal');
+    stopQrScanner();
+    closeModal('qr-scanner-modal');
+  }
+
   function closeModal(id) {
     if (id === 'media-preview-modal') {
       closeMediaPreview();
       return;
+    }
+    if (id === 'qr-modal' || id === 'room-created-modal') {
+      stopInviteExpiryTimer();
     }
     if (id === 'view-once-modal' && activeViewOnceCleanup) {
       activeViewOnceCleanup();
@@ -3115,29 +3176,6 @@ const BitMaskApp = (() => {
       }
       scanQrFrame();
     });
-  }
-
-  async function scanQrImage(file) {
-    if (!file || !qrDetector) {
-      $('#qr-scanner-status').textContent = 'Image scanning needs QR support in this browser.';
-      return;
-    }
-
-    stopQrCameraOnly();
-    $('#qr-scanner-status').textContent = 'Reading image…';
-    const objectUrl = URL.createObjectURL(file);
-    try {
-      const image = new Image();
-      image.src = objectUrl;
-      await image.decode();
-      const results = await qrDetector.detect(image);
-      if (!results?.[0]?.rawValue) throw new Error('No QR code found.');
-      handleScannedValue(results[0].rawValue);
-    } catch {
-      $('#qr-scanner-status').textContent = 'No BitMask QR code found in that image.';
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
   }
 
   async function handleScannedValue(rawValue) {

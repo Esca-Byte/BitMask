@@ -1,5 +1,5 @@
 // BitMask Service Worker
-const CACHE_NAME = 'bitmask-v29';
+const CACHE_NAME = 'bitmask-v33';
 const ASSETS = [
   '/',
   '/index.html',
@@ -27,7 +27,6 @@ const ASSETS = [
   '/js/theme.js',
   '/js/app.js',
   '/manifest.json',
-  '/brand/bitmasklogo.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/maskable-512.png',

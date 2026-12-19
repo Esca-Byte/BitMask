@@ -353,6 +353,7 @@ const BitMaskIdentity = (() => {
     getLockedPeerId,
     removeLock,
     downloadBlob,
+    setStorageMode,
     getStorageMode,
     generateRandomNickname,
     normalizeNickname,

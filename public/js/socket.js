@@ -136,8 +136,11 @@ const BitMaskSocket = (() => {
     return new Promise((resolve, reject) => {
       if (!socket) return reject(new Error('Not connected'));
       socket.emit('register', { peerId, publicKey }, (res) => {
-        if (res?.error) reject(new Error(res.error));
-        else {
+        if (res?.error) {
+          const err = new Error(res.error);
+          if (res.code) err.code = res.code;
+          reject(err);
+        } else {
           registeredPeerId = peerId;
           resolve(res);
         }

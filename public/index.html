@@ -75,7 +75,7 @@
         <span class="brand-name">BitMask</span>
         <div class="status-placard" aria-live="polite">
           <span id="status-dot" class="status-dot"></span>
-          <span id="status-label" class="status-label">Online · RAM-only relay</span>
+          <span id="status-label" class="status-label">Connecting…</span>
           <button id="retry-connection-btn" class="btn btn-xs hidden" type="button" aria-label="Retry server connection">Retry</button>
         </div>
       </div>
@@ -571,61 +571,87 @@
   <!-- ── Chat View ────────────────────────────────────────── -->
   <div id="chat-view" class="view chat-shell hidden">
     <header class="chat-header">
-      <div class="chat-header-left">
-        <button id="leave-btn" class="btn btn-sm btn-icon-only" type="button" title="Leave chat" aria-label="Leave chat">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-        </button>
-        <div class="chat-identity">
+      <div class="chat-bar-main">
+        <div class="chat-header-left">
+          <button id="leave-btn" class="btn btn-sm btn-icon-only" type="button" title="Leave chat" aria-label="Leave chat">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+          </button>
           <div id="chat-direct-info" class="chat-context-info">
             <canvas id="chat-peer-seal" class="chat-peer-seal" width="32" height="32" aria-hidden="true"></canvas>
-            <span id="connected-peer-name" class="chat-peer-name hidden"></span>
-            <span class="chat-peer-label">Peer</span>
-            <code id="connected-peer-id" class="chat-code-pill">----</code>
+            <div class="chat-context-text">
+              <span id="connected-peer-name" class="chat-peer-name hidden"></span>
+              <div class="chat-code-line">
+                <span class="chat-peer-label">Peer</span>
+                <code id="connected-peer-id" class="chat-code-pill">----</code>
+              </div>
+            </div>
           </div>
           <div id="chat-group-info" class="chat-context-info hidden">
-            <span class="chat-peer-label">Room</span>
-            <code id="group-room-code" class="chat-code-pill">------</code>
-            <button id="copy-room-code-btn" class="btn btn-xs" type="button">Copy link</button>
-          </div>
-          <div class="chat-telemetry-row">
-            <div id="chat-session-status" class="chat-session-status" aria-live="polite">
-              <span id="chat-session-status-label">Secure session</span>
-              <button id="chat-retry-btn" class="btn btn-xs hidden" type="button">Retry</button>
-            </div>
-            <button id="chat-safety-strip" class="chat-safety-strip hidden" type="button" title="Short key safety check — read these 4 emojis aloud on a call to confirm zero interception" aria-label="Session key safety emojis">
-              <span class="chat-safety-label">Key</span>
-              <span id="chat-safety-emojis" class="chat-safety-emojis"></span>
-            </button>
-            <div id="network-quality" class="network-quality" aria-live="polite">
-              <span id="network-quality-label">Checking</span>
+            <div class="chat-context-text">
+              <div class="chat-code-line">
+                <span class="chat-peer-label">Room</span>
+                <code id="group-room-code" class="chat-code-pill">------</code>
+                <button id="copy-room-code-btn" class="btn btn-xs btn-icon-only" type="button" title="Copy room link" aria-label="Copy room invite link">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>
+        <div class="chat-header-right">
+          <button id="member-count-btn" class="btn btn-sm hidden" type="button" title="Room members" aria-label="View room members">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span id="member-count">1</span>
+          </button>
+          <button id="audio-call-btn" class="btn btn-sm btn-icon-only hidden" type="button" title="Voice call" aria-label="Start encrypted voice call">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+          </button>
+          <button id="video-call-btn" class="btn btn-sm btn-icon-only hidden" type="button" title="Video call" aria-label="Start encrypted video call">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="23 7 16 12 23 17 23 7"/>
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+            </svg>
+          </button>
+          <button id="chat-details-btn" class="btn btn-sm btn-icon-only" type="button" title="Room details" aria-label="Room controls">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="1.5"/>
+              <circle cx="19" cy="12" r="1.5"/>
+              <circle cx="5" cy="12" r="1.5"/>
+            </svg>
+          </button>
+          <button id="panic-btn" class="btn btn-danger btn-sm btn-icon-only" type="button" title="Panic Wipe (Alt+Shift+X)" aria-label="Panic Wipe">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </button>
+        </div>
       </div>
-      <div class="chat-header-right">
-        <button id="member-count-btn" class="btn btn-sm hidden" type="button"><span id="member-count">1</span> members</button>
-        <button id="audio-call-btn" class="btn btn-sm btn-icon-only hidden" type="button" title="Voice call" aria-label="Start encrypted voice call">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-          </svg>
+      <div class="chat-telemetry-row">
+        <div id="chat-session-status" class="chat-session-status" aria-live="polite">
+          <span id="chat-session-status-label">Secure session</span>
+          <button id="chat-retry-btn" class="btn btn-xs hidden" type="button">Retry</button>
+        </div>
+        <button id="chat-safety-strip" class="chat-safety-strip hidden" type="button" title="Short key safety check — read these 4 emojis aloud on a call to confirm zero interception" aria-label="Session key safety emojis">
+          <span class="chat-safety-label">Key</span>
+          <span id="chat-safety-emojis" class="chat-safety-emojis"></span>
         </button>
-        <button id="video-call-btn" class="btn btn-sm btn-icon-only hidden" type="button" title="Video call" aria-label="Start encrypted video call">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="23 7 16 12 23 17 23 7"/>
-            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-          </svg>
-        </button>
-        <button id="chat-details-btn" class="btn btn-sm" type="button">Details</button>
-        <button id="panic-btn" class="btn btn-danger btn-sm" type="button" title="Panic Wipe (Alt+Shift+X)">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/>
-            <line x1="12" y1="17" x2="12.01" y2="17"/>
-          </svg>
-          <span>Panic Wipe</span>
-        </button>
+        <div id="network-quality" class="network-quality" aria-live="polite">
+          <span id="network-quality-label">Checking</span>
+        </div>
       </div>
     </header>
 

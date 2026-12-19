@@ -36,8 +36,6 @@ The Android app uses this URL while the web app uses its current origin automati
 - Android SDK Build Tools installed
 - An Android device or emulator for testing
 
-The current worker environment has Java 8 and no Android SDK, so it can generate and sync the Android project but cannot produce the final APK here.
-
 ## Commands
 
 Install dependencies and create/sync the Android project:

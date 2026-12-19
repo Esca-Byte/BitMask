@@ -291,9 +291,9 @@ io.on('connection', (socket) => {
       return callback({ error: 'Public key required for E2EE.' });
     }
 
-    // If this peerId is already taken by another socket, reject
+    // If this peerId is already taken by another socket, reject with a machine-readable code
     if (peers.has(peerId) && peers.get(peerId).socketId !== socket.id) {
-      return callback({ error: 'Peer ID collision. Regenerate.' });
+      return callback({ error: 'Peer ID collision. Regenerate.', code: 'PEER_ID_COLLISION' });
     }
 
     // Clean up any previous registration for this socket
