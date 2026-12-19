@@ -1,5 +1,5 @@
 // BitMask Service Worker
-const CACHE_NAME = 'bitmask-v27';
+const CACHE_NAME = 'bitmask-v28';
 const ASSETS = [
   '/',
   '/index.html',

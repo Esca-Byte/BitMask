@@ -91,6 +91,7 @@ const BitMaskApp = (() => {
     updatePeerIdDisplay();
     syncSoundToggle();
     syncRememberMeToggle();
+    setupViewportHeightSync();
 
     // 4. Set up event handlers
     setupSocketHandlers();
@@ -1903,9 +1904,34 @@ const BitMaskApp = (() => {
   //  VIEW & CHAT MANAGEMENT
   // ══════════════════════════════════════════════════════════
 
+  function syncViewportHeight() {
+    const vv = window.visualViewport;
+    const height = Math.round(vv?.height || window.innerHeight);
+    const offsetTop = Math.round(vv?.offsetTop || 0);
+    document.documentElement.style.setProperty('--app-height', `${height}px`);
+    document.documentElement.style.setProperty('--app-offset-top', `${offsetTop}px`);
+  }
+
+  function setupViewportHeightSync() {
+    syncViewportHeight();
+    window.addEventListener('resize', syncViewportHeight);
+    window.visualViewport?.addEventListener('resize', syncViewportHeight);
+    window.visualViewport?.addEventListener('scroll', syncViewportHeight);
+  }
+
   function showView(viewId) {
     $$('.view').forEach(v => v.classList.add('hidden'));
     $(`#${viewId}`).classList.remove('hidden');
+    const inChat = viewId === 'chat-view';
+    document.documentElement.classList.toggle('chat-mode', inChat);
+    document.body.classList.toggle('chat-mode', inChat);
+    window.scrollTo(0, 0);
+    syncViewportHeight();
+  }
+
+  function focusComposerOnDesktop() {
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    $('#message-input')?.focus();
   }
 
   function switchToChat(remotePeerId) {
@@ -1946,7 +1972,7 @@ const BitMaskApp = (() => {
         <div class="session-banner-sub">Self-destruct: <span class="ttl-tag">${formatTTL(messageTTL)}</span></div>
       </div>
     `;
-    $('#message-input').focus();
+    focusComposerOnDesktop();
   }
 
   function switchToGroupChat() {
@@ -1986,7 +2012,7 @@ const BitMaskApp = (() => {
         <div class="session-banner-sub">Share code <code>${roomCode}</code> to invite others · Self-destruct: <span class="ttl-tag">${formatTTL(messageTTL)}</span></div>
       </div>
     `;
-    $('#message-input').focus();
+    focusComposerOnDesktop();
   }
 
   function resetChatState() {
@@ -2347,7 +2373,7 @@ const BitMaskApp = (() => {
   }
 
   /**
-   * Bind 1:1 pointer swipe-right gesture on touch/pen message bubbles to trigger Reply.
+   * Bind 1:1 swipe-right gesture on touch/pen message bubbles to trigger Reply.
    */
   function setupMessageSwipeToReply() {
     const container = $('#messages-container');
@@ -2359,6 +2385,7 @@ const BitMaskApp = (() => {
     const LINEAR_CAP = 48;
     const MAX_DRAG = 84;
     let activeSwipe = null;
+    let suppressClickUntil = 0;
 
     const resetSwipeVisuals = (swipe) => {
       const { bubble, badge } = swipe;
@@ -2373,6 +2400,13 @@ const BitMaskApp = (() => {
       }
     };
 
+    container.addEventListener('click', (event) => {
+      if (Date.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+
     container.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
       if (event.button && event.button !== 0) return;
@@ -2380,7 +2414,7 @@ const BitMaskApp = (() => {
       const bubble = event.target.closest('.message:not(.system)');
       const msgId = bubble?.dataset.messageId;
       if (!bubble || !msgId) return;
-      if (event.target.closest('button, a, input, textarea, select, [data-message-action], video, audio')) return;
+      if (event.target.closest('a, input, textarea, select, video, audio')) return;
 
       activeSwipe = {
         pointerId: event.pointerId,
@@ -2408,9 +2442,10 @@ const BitMaskApp = (() => {
           activeSwipe.locked = 'y';
           return;
         }
-        if (dx > SWIPE_SLOP && dx > Math.abs(dy) * 1.2) {
+        if (dx > SWIPE_SLOP && dx > Math.abs(dy) * 1.15) {
           activeSwipe.locked = 'x';
           activeSwipe.bubble.classList.add('is-swiping');
+          try { window.getSelection()?.removeAllRanges?.(); } catch {}
           try { activeSwipe.bubble.setPointerCapture?.(event.pointerId); } catch {}
         } else {
           return;
@@ -2449,6 +2484,13 @@ const BitMaskApp = (() => {
       }
     });
 
+    // Prevent Android Chrome compositor/overscroll from cancelling locked horizontal swipes.
+    container.addEventListener('touchmove', (event) => {
+      if (activeSwipe?.locked === 'x' && event.cancelable) {
+        event.preventDefault();
+      }
+    }, { passive: false });
+
     const finishSwipe = (event, cancelled) => {
       if (!activeSwipe || event.pointerId !== activeSwipe.pointerId) return;
       const swipe = activeSwipe;
@@ -2461,6 +2503,7 @@ const BitMaskApp = (() => {
       } catch {}
 
       if (swipe.locked !== 'x') return;
+      suppressClickUntil = Date.now() + 260;
       resetSwipeVisuals(swipe);
 
       if (!cancelled && (swipe.tx >= REPLY_THRESHOLD || (swipe.tx >= 26 && swipe.vx >= 0.45))) {
@@ -2814,6 +2857,7 @@ const BitMaskApp = (() => {
     statusEl.classList.toggle('offline', status === 'offline');
     statusEl.classList.toggle('reconnecting', status === 'reconnecting');
     label.textContent = online ? 'Secure session' : status === 'offline' ? 'Offline' : 'Reconnecting…';
+    if (online) updateRetryButtons(false);
   }
 
   function startQualityMonitor() {
