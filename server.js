@@ -43,8 +43,8 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      fontSrc: ["'self'"],
       connectSrc: ["'self'", "https:", "ws:", "wss:"],
       imgSrc: ["'self'", "data:", "blob:"],
       mediaSrc: ["'self'", "blob:"],
@@ -55,12 +55,23 @@ app.use(helmet({
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Ephemeral per-boot key so rate-limit Maps never retain raw client IP addresses in RAM.
+const RATE_LIMIT_SALT = crypto.randomBytes(32);
+
+function hashRateLimitIp(rawIp) {
+  return crypto.createHmac('sha256', RATE_LIMIT_SALT)
+    .update(String(rawIp || 'unknown'))
+    .digest('hex')
+    .slice(0, 32);
+}
+
 // Rate limiter for HTTP requests
 const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000,
   max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => hashRateLimitIp(req.ip),
   message: { error: 'Too many requests. Try again later.' },
 });
 app.use(limiter);
@@ -134,14 +145,14 @@ function consumeInvite(token, kind, expectedValue, consumerPeerId) {
   return result;
 }
 
-function isRateLimited(ip, maxPerMinute = 60) {
+function isRateLimited(ipKey, maxPerMinute = 60) {
   const now = Date.now();
-  if (!socketRateMap.has(ip)) {
-    socketRateMap.set(ip, []);
+  if (!socketRateMap.has(ipKey)) {
+    socketRateMap.set(ipKey, []);
   }
-  const timestamps = socketRateMap.get(ip).filter(t => now - t < 60000);
+  const timestamps = socketRateMap.get(ipKey).filter(t => now - t < 60000);
   timestamps.push(now);
-  socketRateMap.set(ip, timestamps);
+  socketRateMap.set(ipKey, timestamps);
   return timestamps.length > maxPerMinute;
 }
 
@@ -186,9 +197,10 @@ app.get('/api/health', (_req, res) => {
 
 io.on('connection', (socket) => {
   const forwardedFor = socket.handshake.headers['x-forwarded-for'];
-  const ip = typeof forwardedFor === 'string'
+  const rawIp = typeof forwardedFor === 'string'
     ? forwardedFor.split(',')[0].trim()
     : socket.handshake.address;
+  const ip = hashRateLimitIp(rawIp);
 
   socket.on('connection-ping', (_payload, callback) => {
     callback?.({ timestamp: Date.now() });

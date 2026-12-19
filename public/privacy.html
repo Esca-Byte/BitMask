@@ -26,15 +26,14 @@
       <div class="legal-nav-links">
         <a href="privacy.html" class="active">Privacy Policy</a>
         <a href="terms.html">Terms of Service</a>
-        <button data-theme-toggle type="button" class="theme-toggle-btn" aria-pressed="true" aria-label="Switch to daylight theme">
-          <svg class="theme-icon-sun hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button data-theme-toggle type="button" class="theme-toggle-btn btn-icon-only" aria-pressed="true" aria-label="Switch to daylight theme" title="Toggle theme">
+          <svg class="theme-icon-sun hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
           </svg>
-          <svg class="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
-          <span class="theme-toggle-label">Midnight</span>
         </button>
       </div>
     </nav>
@@ -48,7 +47,7 @@
 
       <section>
         <h2>1. Our Philosophy</h2>
-        <p>BitMask is built on a single principle: <strong>we don't want your data</strong>. We designed our system so that we technically <em>cannot</em> access, read, or store your messages — even if compelled to do so. Privacy is not a feature we bolted on; it is the architecture itself.</p>
+        <p>BitMask is designed so the relay server routes encrypted payloads in memory without reading or persisting message contents.</p>
       </section>
 
       <section>
@@ -194,7 +193,7 @@
 
       <section>
         <h2>10. Third-Party Services</h2>
-        <p>Fonts (<code>Cairo</code>, <code>Archivo</code>, <code>Inclusive Sans</code>, and <code>DM Mono</code>), styling, and QR code generation are all self-hosted directly alongside the application with no external font CDNs, third-party trackers, or analytics endpoints.</p>
+        <p>Fonts (<code>Cairo</code>, <code>Archivo</code>, <code>Inclusive Sans</code>, and <code>DM Mono</code>), styling, and QR code generation are self-hosted directly alongside the application with no analytics endpoints or font CDNs. Optional 1:1 WebRTC voice and video calls contact public Google STUN servers (<code>stun.l.google.com</code>) for NAT traversal.</p>
       </section>
 
       <section>
@@ -220,7 +219,7 @@
     </main>
 
     <footer class="legal-footer">
-      <p>&copy; 2026 BitMask. No data was collected in the making of this page.</p>
+      <p>&copy; 2026 BitMask — Encrypted ephemeral chat.</p>
     </footer>
   </div>
 </body>

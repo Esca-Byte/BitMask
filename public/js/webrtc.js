@@ -71,7 +71,7 @@ class BitMaskCallController {
   }
 
   // ── Procedural Sound Ringing Synthesizer ───────────────────
-  // Generates premium electronic call ringing tones without any static file assets!
+  // Synthesizes call ringing tones with Web Audio API.
   startRingingTone() {
     try {
       this.stopRingingTone();

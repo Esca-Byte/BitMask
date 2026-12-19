@@ -11,7 +11,7 @@
 
 <h1 align="center">BitMask</h1>
 <p align="center"><strong>Anonymous. Encrypted. Ephemeral.</strong></p>
-<p align="center">A zero-knowledge, end-to-end encrypted chat platform with self-destructing messages.<br/>No accounts. No logs. No trace.</p>
+<p align="center">An end-to-end encrypted browser chat app with self-destructing messages and volatile relay state.</p>
 
 ---
 
@@ -138,7 +138,7 @@ BitMask/
     ├── fonts/                 # Self-hosted WOFF2 typography (Cairo, Archivo, Inclusive Sans, DM Mono)
     ├── icons/                 # PWA, Apple, and Android-compatible app icons
     ├── css/
-    │   ├── style.css          # Swiss Dispatch daylight design system styles
+    │   ├── style.css          # Midnight Slate & Daylight studio theme styles
     │   └── legal.css          # Privacy & Terms page styles
     └── js/
         ├── app.js             # Main controller — UI, chat, file sharing
@@ -184,7 +184,7 @@ Text payloads support encrypted reply references and short-lived text reactions.
 |----------|---------------|
 | **Confidentiality** | AES-256-GCM with ECDH-derived key (1:1) or host-generated group key (rooms) |
 | **Integrity** | GCM authentication tag on every message and file |
-| **Forward Secrecy** | New ECDH key pair per identity (new keys on "New ID") |
+| **Identity Rotation** | Fresh ECDH P-256 keypair generated anytime via Rotate |
 | **Group Key Distribution** | Host wraps AES-256 group key per-member via ECDH pairwise channel |
 | **Zero Server Knowledge** | Server relays ciphertext only, RAM-only state |
 | **No Persistence** | No database, no disk writes, no logs, no backups |
@@ -208,7 +208,7 @@ For stronger anonymity, use BitMask over **Tor** or a trusted **VPN**.
 GET /api/health
 ```
 
-Returns `{ status: "ok", uptime: <seconds> }`.
+Returns `{ status: "ok", peers: <number>, rooms: <number> }`.
 
 ### Socket Events
 

@@ -644,7 +644,7 @@ const BitMaskApp = (() => {
         BitMaskSocket.ackMessage(msg.id);
         const payload = decodeMessagePayload(plaintext);
         if (payload.kind === 'reaction') {
-          applyReaction(payload.targetId, payload.label, msg.ttl);
+          applyReaction(payload.targetId, payload.label, msg.ttl, msg.from);
         } else if (payload.kind === 'profile') {
           rememberPeerNickname(msg.from, payload.nickname);
         } else {
@@ -2165,7 +2165,7 @@ const BitMaskApp = (() => {
 
     container.appendChild(el);
     container.scrollTop = container.scrollHeight;
-    messageRegistry.set(msgId, { element: el, text, type });
+    messageRegistry.set(msgId, { element: el, text, type, reactions: new Map() });
 
     startSelfDestruct(msgId, el, meta.timerEl, meta.progressBarEl, ttl);
   }
@@ -2325,7 +2325,7 @@ const BitMaskApp = (() => {
 
     container.appendChild(el);
     container.scrollTop = container.scrollHeight;
-    messageRegistry.set(msgId, { element: el, text: metadata.name, type });
+    messageRegistry.set(msgId, { element: el, text: metadata.name, type, reactions: new Map() });
 
     startSelfDestruct(msgId, el, meta.timerEl, meta.progressBarEl, ttl);
   }
@@ -2515,6 +2515,10 @@ const BitMaskApp = (() => {
     container.addEventListener('pointercancel', (event) => finishSwipe(event, true));
   }
 
+  const REPLY_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>';
+  const COPY_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const CHECK_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
   function appendMessageActions(el, msgId, text, options = {}) {
     ensureSwipeReplyBadge(el);
 
@@ -2523,19 +2527,21 @@ const BitMaskApp = (() => {
 
     const replyButton = document.createElement('button');
     replyButton.type = 'button';
-    replyButton.className = 'message-action';
+    replyButton.className = 'message-action is-icon';
     replyButton.dataset.messageAction = 'reply';
+    replyButton.title = 'Reply';
     replyButton.setAttribute('aria-label', 'Reply to this message');
-    replyButton.textContent = 'Reply';
+    replyButton.innerHTML = REPLY_ICON_SVG;
     actions.appendChild(replyButton);
 
     if (options.copyable !== false && typeof text === 'string' && text.length > 0) {
       const copyButton = document.createElement('button');
       copyButton.type = 'button';
-      copyButton.className = 'message-action';
+      copyButton.className = 'message-action is-icon';
       copyButton.dataset.messageAction = 'copy';
+      copyButton.title = 'Copy';
       copyButton.setAttribute('aria-label', 'Copy message text');
-      copyButton.textContent = 'Copy';
+      copyButton.innerHTML = COPY_ICON_SVG;
       actions.appendChild(copyButton);
     }
 
@@ -2547,6 +2553,7 @@ const BitMaskApp = (() => {
       reactionButton.dataset.reaction = option.emoji;
       reactionButton.title = option.name;
       reactionButton.setAttribute('aria-label', `React with ${option.name}`);
+      reactionButton.setAttribute('aria-pressed', 'false');
       reactionButton.textContent = option.emoji;
       actions.appendChild(reactionButton);
     }
@@ -2568,11 +2575,13 @@ const BitMaskApp = (() => {
     }
     if (button) {
       button.classList.add('is-copied');
-      button.textContent = 'Copied';
+      button.innerHTML = CHECK_ICON_SVG;
+      button.setAttribute('aria-label', 'Message copied');
       clearTimeout(button._copyResetTimer);
       button._copyResetTimer = setTimeout(() => {
         button.classList.remove('is-copied');
-        button.textContent = 'Copy';
+        button.innerHTML = COPY_ICON_SVG;
+        button.setAttribute('aria-label', 'Copy message text');
       }, 1500);
     }
     showToast('Message copied.', 'success');
@@ -2600,38 +2609,116 @@ const BitMaskApp = (() => {
 
   async function sendReaction(targetId, label) {
     const key = isGroupChat ? groupKey : sharedKey;
-    const emoji = normalizeReactionEmoji(label);
-    if (!key || !currentRoomId || !emoji) return;
+    const message = messageRegistry.get(targetId);
+    const requestedEmoji = normalizeReactionEmoji(label);
+    if (!key || !currentRoomId || !message || !requestedEmoji) return;
+
+    const myKey = peerId || 'self';
+    const current = message.reactions?.get(myKey);
+    const nextEmoji = current?.emoji === requestedEmoji ? null : requestedEmoji;
+
     try {
-      const payload = JSON.stringify({ kind: 'reaction', targetId, label: emoji });
+      const payload = JSON.stringify({ kind: 'reaction', targetId, label: nextEmoji });
       const { cipher, nonce } = await BitMaskCrypto.encrypt(key, payload);
-      await BitMaskSocket.sendMessage(currentRoomId, cipher, nonce, messageTTL);
-      applyReaction(targetId, emoji, messageTTL);
+      await BitMaskSocket.sendMessage(currentRoomId, cipher, nonce, nextEmoji ? messageTTL : 5000);
+      applyReaction(targetId, nextEmoji, nextEmoji ? messageTTL : 0, myKey);
       BitMaskSound.playOutgoing();
     } catch (err) {
       showToast('Failed to send reaction: ' + err.message, 'error');
     }
   }
 
-  function applyReaction(targetId, label, ttl) {
+  function applyReaction(targetId, label, ttl, senderPeerId = 'remote') {
     const message = messageRegistry.get(targetId);
-    const emoji = normalizeReactionEmoji(label);
-    if (!message?.element || !emoji) return;
+    if (!message?.element) return;
+    if (!message.reactions) message.reactions = new Map();
 
-    let reactions = message.element.querySelector('.message-reactions');
-    if (!reactions) {
-      reactions = document.createElement('div');
-      reactions.className = 'message-reactions';
-      message.element.insertBefore(reactions, message.element.querySelector('.message-meta'));
+    const senderKey = senderPeerId || 'remote';
+    const previous = message.reactions.get(senderKey);
+    if (previous?.timeoutId) clearTimeout(previous.timeoutId);
+
+    const emoji = label ? normalizeReactionEmoji(label) : '';
+    if (!emoji) {
+      message.reactions.delete(senderKey);
+      renderMessageReactions(targetId);
+      return;
     }
 
-    const chip = document.createElement('span');
-    chip.className = 'message-reaction-chip';
-    chip.textContent = emoji;
-    chip.setAttribute('aria-label', emoji);
-    reactions.appendChild(chip);
+    const entry = { emoji, timeoutId: null };
     const reactionTtl = Number(ttl) || messageTTL;
-    if (reactionTtl > 0) setTimeout(() => chip.remove(), reactionTtl);
+    if (reactionTtl > 0) {
+      entry.timeoutId = setTimeout(() => {
+        const latest = messageRegistry.get(targetId);
+        if (latest?.reactions?.get(senderKey) === entry) {
+          latest.reactions.delete(senderKey);
+          renderMessageReactions(targetId);
+        }
+      }, reactionTtl);
+    }
+
+    message.reactions.set(senderKey, entry);
+    renderMessageReactions(targetId);
+  }
+
+  function renderMessageReactions(targetId) {
+    const message = messageRegistry.get(targetId);
+    if (!message?.element) return;
+
+    const myKey = peerId || 'self';
+    const myEmoji = message.reactions?.get(myKey)?.emoji || '';
+    const counts = new Map();
+
+    if (message.reactions) {
+      for (const [senderKey, entry] of message.reactions.entries()) {
+        const current = counts.get(entry.emoji) || { count: 0, reactedByMe: false };
+        current.count += 1;
+        if (senderKey === myKey) current.reactedByMe = true;
+        counts.set(entry.emoji, current);
+      }
+    }
+
+    // Highlight active single reaction button in the action bar
+    message.element.querySelectorAll('.message-actions [data-message-action="reaction"]').forEach((btn) => {
+      const isActive = btn.dataset.reaction === myEmoji;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+
+    let reactionsEl = message.element.querySelector('.message-reactions');
+    if (counts.size === 0) {
+      reactionsEl?.remove();
+      return;
+    }
+
+    if (!reactionsEl) {
+      reactionsEl = document.createElement('div');
+      reactionsEl.className = 'message-reactions';
+      message.element.insertBefore(reactionsEl, message.element.querySelector('.message-meta'));
+    }
+
+    const chips = [];
+    for (const [emoji, info] of counts.entries()) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `message-reaction-chip${info.reactedByMe ? ' active' : ''}`;
+      chip.dataset.messageAction = 'reaction';
+      chip.dataset.reaction = emoji;
+      chip.setAttribute('aria-pressed', String(info.reactedByMe));
+      chip.setAttribute('aria-label', `${emoji} (${info.count})`);
+
+      const emojiSpan = document.createElement('span');
+      emojiSpan.className = 'reaction-emoji';
+      emojiSpan.textContent = emoji;
+
+      const countSpan = document.createElement('span');
+      countSpan.className = 'reaction-count';
+      countSpan.textContent = String(info.count);
+
+      chip.append(emojiSpan, countSpan);
+      chips.push(chip);
+    }
+
+    reactionsEl.replaceChildren(...chips);
   }
 
   function decodeMessagePayload(plaintext) {
@@ -2731,8 +2818,14 @@ const BitMaskApp = (() => {
 
   function destroyMessage(el) {
     const msgId = el.dataset.messageId;
-    if (msgId) forgetMediaUrl(msgId);
-    if (msgId) messageRegistry.delete(msgId);
+    if (msgId) {
+      const record = messageRegistry.get(msgId);
+      record?.reactions?.forEach((entry) => {
+        if (entry?.timeoutId) clearTimeout(entry.timeoutId);
+      });
+      forgetMediaUrl(msgId);
+      messageRegistry.delete(msgId);
+    }
     el.classList.add('destroying');
     el.addEventListener('animationend', () => el.remove(), { once: true });
     setTimeout(() => { if (el.parentNode) el.remove(); }, 1000);

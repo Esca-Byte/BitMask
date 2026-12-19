@@ -21,8 +21,10 @@
     if (metaTheme) metaTheme.setAttribute('content', isDark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
 
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      const nextTitle = isDark ? 'Switch to daylight theme' : 'Switch to midnight slate theme';
       btn.setAttribute('aria-pressed', String(isDark));
-      btn.setAttribute('aria-label', isDark ? 'Switch to daylight theme' : 'Switch to midnight slate theme');
+      btn.setAttribute('aria-label', nextTitle);
+      btn.setAttribute('title', nextTitle);
       const label = btn.querySelector('.theme-toggle-label');
       if (label) label.textContent = isDark ? 'Midnight' : 'Daylight';
       const sun = btn.querySelector('.theme-icon-sun');
