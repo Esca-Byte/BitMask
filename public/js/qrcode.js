@@ -416,7 +416,7 @@ const BitMaskQR = (() => {
     const modules = matrix.length;
     const cellSize = (size - margin * 2) / modules;
 
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`;
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="display:block;width:100%;max-width:100%;height:auto;" role="img" aria-label="QR code">`;
     svg += `<rect width="${size}" height="${size}" fill="${lightColor}"/>`;
 
     for (let r = 0; r < modules; r++) {

@@ -53,9 +53,38 @@ const BitMaskCrypto = (() => {
       { name: 'ECDH', public: peerPublicKey },
       privateKey,
       ALGO_AES,
-      false,
+      true,
       ['encrypt', 'decrypt']
     );
+  }
+
+  const SAFETY_EMOJIS = [
+    '🔑', '🚀', '🌙', '🔥', '💎', '🐢', '🐝', '🐬',
+    '🌵', '🍄', '🌻', '🍎', '🍋', '🍉', '🍇', '🍕',
+    '☕', '🎸', '🔔', '📷', '💡', '📚', '⏰', '⚓',
+    '👑', '🎈', '🎁', '🏆', '⚽', '🎯', '🎲', '🎨',
+    '🚲', '⛵', '🚂', '🚁', '🌍', '🌋', '🌈', '⭐',
+    '🌊', '🍁', '⛄', '🐸', '🐙', '🐳', '🐧', '🐼',
+    '🐵', '🐶', '🐱', '🐘', '🐪', '🐍', '🐟', '🐌',
+    '🍩', '🍦', '🍔', '🍓', '🍒', '🎺', '🎹', '👓',
+  ];
+
+  /**
+   * Derive a deterministic 4-emoji MITM safety check sequence from an active AES key.
+   */
+  async function deriveSafetyEmojis(aesKey) {
+    if (!aesKey) return null;
+    const rawKey = new Uint8Array(await crypto.subtle.exportKey('raw', aesKey));
+    const domain = new TextEncoder().encode('bitmask-safety-v1:');
+    const input = new Uint8Array(domain.length + rawKey.length);
+    input.set(domain, 0);
+    input.set(rawKey, domain.length);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
+    const emojis = [0, 1, 2, 3].map(i => SAFETY_EMOJIS[digest[i] & 63]);
+    return {
+      emojis,
+      sequence: emojis.join(' '),
+    };
   }
 
   // ── Encryption / Decryption ────────────────────────────────
@@ -241,6 +270,7 @@ const BitMaskCrypto = (() => {
     exportPublicKey,
     importPublicKey,
     deriveSharedKey,
+    deriveSafetyEmojis,
     encrypt,
     decrypt,
     encryptFile,

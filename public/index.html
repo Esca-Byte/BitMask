@@ -599,6 +599,10 @@
               <span id="chat-session-status-label">Secure session</span>
               <button id="chat-retry-btn" class="btn btn-xs hidden" type="button">Retry</button>
             </div>
+            <button id="chat-safety-strip" class="chat-safety-strip hidden" type="button" title="Short key safety check — read these 4 emojis aloud on a call to confirm zero interception" aria-label="Session key safety emojis">
+              <span class="chat-safety-label">Key</span>
+              <span id="chat-safety-emojis" class="chat-safety-emojis"></span>
+            </button>
             <div id="network-quality" class="network-quality" aria-live="polite">
               <span id="network-quality-label">Checking</span>
             </div>
@@ -645,38 +649,40 @@
         <button id="cancel-reply-btn" type="button" class="btn btn-xs" aria-label="Cancel reply">&times;</button>
       </div>
       <div class="composer-row">
-        <button type="button" id="file-attach-btn" class="btn btn-sm" title="Send file (max 25MB)" aria-label="Attach file">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-          </svg>
-          <span class="composer-btn-label">Attach</span>
-        </button>
-        <div id="ttl-selector" class="ttl-selector">
-          <button id="ttl-toggle-btn" type="button" class="btn btn-sm ttl-toggle-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ttl-menu" title="Message self-destruct timer">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="13" r="8"/>
-              <path d="M12 9v4l2 2"/>
-              <path d="M9 2h6"/>
+        <div class="composer-tools">
+          <button type="button" id="file-attach-btn" class="btn btn-sm" title="Send file (max 25MB)" aria-label="Attach file">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
             </svg>
-            <span id="ttl-label">30s</span>
+            <span class="composer-btn-label">Attach</span>
           </button>
-          <div id="ttl-menu" class="ttl-menu hidden" role="menu" aria-label="Self-destruct interval">
-            <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="0">Off</button>
-            <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="5000">5s</button>
-            <button class="ttl-option active" type="button" role="menuitemradio" aria-checked="true" data-ttl="30000">30s</button>
-            <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="60000">1m</button>
-            <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="300000">5m</button>
-            <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="3600000">1h</button>
-            <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="86400000">24h</button>
+          <div id="ttl-selector" class="ttl-selector">
+            <button id="ttl-toggle-btn" type="button" class="btn btn-sm ttl-toggle-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ttl-menu" title="Message self-destruct timer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="13" r="8"/>
+                <path d="M12 9v4l2 2"/>
+                <path d="M9 2h6"/>
+              </svg>
+              <span id="ttl-label">30s</span>
+            </button>
+            <div id="ttl-menu" class="ttl-menu hidden" role="menu" aria-label="Self-destruct interval">
+              <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="0">Off</button>
+              <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="5000">5s</button>
+              <button class="ttl-option active" type="button" role="menuitemradio" aria-checked="true" data-ttl="30000">30s</button>
+              <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="60000">1m</button>
+              <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="300000">5m</button>
+              <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="3600000">1h</button>
+              <button class="ttl-option" type="button" role="menuitemradio" aria-checked="false" data-ttl="86400000">24h</button>
+            </div>
           </div>
+          <button type="button" id="view-once-btn" class="btn btn-sm view-once-toggle-btn" aria-pressed="false" title="Require recipient to open media once before deleting">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <span class="composer-btn-label">View Once</span>
+          </button>
         </div>
-        <button type="button" id="view-once-btn" class="btn btn-sm view-once-toggle-btn" aria-pressed="false" title="Require recipient to open media once before deleting">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-          <span class="composer-btn-label">View Once</span>
-        </button>
         <input type="file" id="file-input" accept="image/*,video/*,audio/*,.pdf,.txt,.zip,.json" hidden />
         <textarea id="message-input" class="composer-textarea" placeholder="Write a message…" autocomplete="off" spellcheck="false" maxlength="5000" rows="1" aria-label="Message"></textarea>
         <button type="submit" class="btn btn-primary composer-send-btn">

@@ -592,6 +592,7 @@ const BitMaskApp = (() => {
         const pairwiseKey = await BitMaskCrypto.deriveSharedKey(keyPair.privateKey, hostPubKey);
         const rawKeyBase64 = await BitMaskCrypto.decrypt(pairwiseKey, data.encryptedKey, data.nonce);
         groupKey = await BitMaskCrypto.importRawKey(rawKeyBase64);
+        await updateChatSafetyStrip();
         addSystemMessage('Encrypted group session established.');
         broadcastProfileNickname();
         console.log('[BitMask] Group key received from host');
@@ -788,6 +789,7 @@ const BitMaskApp = (() => {
         groupMembers.set(peerId, { publicKey: publicKeyBase64 });
         updateMemberCount(groupMembers.size);
         updateChatSessionStatus('online');
+        await updateChatSafetyStrip();
         addSystemMessage('Secure group connection restored.');
       } else if (connectedPeerId) {
         const res = await BitMaskSocket.connectToPeer(connectedPeerId);
@@ -796,6 +798,7 @@ const BitMaskApp = (() => {
         currentRoomId = res.roomId;
         connectedPeerPublicKey = res.peerPublicKey;
         updateChatSessionStatus('online');
+        await updateChatSafetyStrip();
         broadcastProfileNickname();
         addSystemMessage('Secure direct connection restored.');
       }
@@ -817,19 +820,22 @@ const BitMaskApp = (() => {
   function setupUIHandlers() {
     const on = (sel, event, handler) => $(sel)?.addEventListener(event, handler);
     // ── Copy Peer ID ──
-    on('#copy-id-btn', 'click', () => {
+    on('#copy-id-btn', 'click', async () => {
       const btn = $('#copy-id-btn');
       const label = btn?.querySelector('.copy-btn-text');
-      navigator.clipboard.writeText(peerId).then(() => {
-        showToast('Peer ID copied!', 'success');
-        if (!btn) return;
-        btn.classList.add('is-copied');
-        if (label) label.textContent = 'Copied';
-        setTimeout(() => {
-          btn.classList.remove('is-copied');
-          if (label) label.textContent = 'Copy ID';
-        }, 1500);
-      });
+      const copied = await writeClipboardText(peerId);
+      if (!copied) {
+        showToast('Clipboard access was unavailable.', 'error');
+        return;
+      }
+      showToast('Peer ID copied!', 'success');
+      if (!btn) return;
+      btn.classList.add('is-copied');
+      if (label) label.textContent = 'Copied';
+      setTimeout(() => {
+        btn.classList.remove('is-copied');
+        if (label) label.textContent = 'Copy ID';
+      }, 1500);
     });
 
     // ── Expiring one-time peer QR invite ──
@@ -1016,11 +1022,7 @@ const BitMaskApp = (() => {
     // ── Copy Room Code (modal) ──
     $('#copy-room-code-modal-btn').addEventListener('click', () => {
       if (roomCode) {
-        navigator.clipboard.writeText(roomCode).then(() => {
-          const btn = $('#copy-room-code-modal-btn');
-          btn.textContent = 'Copied!';
-          setTimeout(() => btn.textContent = 'Copy Code', 1500);
-        });
+        copyText(roomCode, $('#copy-room-code-modal-btn'), 'Copy Code');
       }
     });
 
@@ -1122,6 +1124,13 @@ const BitMaskApp = (() => {
     });
 
     $('#cancel-reply-btn').addEventListener('click', clearReplyTarget);
+    setupMessageSwipeToReply();
+
+    on('#chat-safety-strip', 'click', () => {
+      const sequence = $('#chat-safety-emojis')?.textContent?.trim();
+      if (!sequence) return;
+      showToast(`Key check (${sequence}): compare aloud on a call to verify zero interception.`, 'success');
+    });
 
     // ── Room details (group mode) ──
     $('#chat-details-btn').addEventListener('click', () => {
@@ -1138,6 +1147,8 @@ const BitMaskApp = (() => {
 
       if (action.dataset.messageAction === 'reply') {
         beginReply(messageId);
+      } else if (action.dataset.messageAction === 'copy') {
+        copyMessageText(messageId, action);
       } else if (action.dataset.messageAction === 'reaction') {
         sendReaction(messageId, action.dataset.reaction);
       }
@@ -1176,12 +1187,14 @@ const BitMaskApp = (() => {
     });
 
     // ── Copy Room Code & Invite Link (chat header) ──
-    $('#copy-room-code-btn').addEventListener('click', () => {
+    $('#copy-room-code-btn').addEventListener('click', async () => {
       if (roomCode) {
         const inviteUrl = `${window.location.origin}/#room=${roomCode}`;
-        navigator.clipboard.writeText(inviteUrl).then(() => {
-          showToast('Shareable room link copied to clipboard!', 'success');
-        });
+        const copied = await writeClipboardText(inviteUrl);
+        showToast(
+          copied ? 'Shareable room link copied to clipboard!' : 'Clipboard access was unavailable.',
+          copied ? 'success' : 'error'
+        );
       }
     });
 
@@ -1357,21 +1370,52 @@ const BitMaskApp = (() => {
     return `${window.location.origin}/#invite=${payload}`;
   }
 
+  async function writeClipboardText(value) {
+    if (!value) return false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch {
+      // Fall back to legacy selection copy (important on non-HTTPS Android LAN URLs).
+    }
+
+    const helper = document.createElement('textarea');
+    helper.value = String(value);
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.top = '-9999px';
+    helper.style.left = '-9999px';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    helper.setSelectionRange(0, helper.value.length);
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+    helper.remove();
+    return copied;
+  }
+
   async function copyText(value, button, defaultLabel) {
     if (!value) {
       showToast('Nothing to copy yet.', 'warning');
       return;
     }
-    try {
-      await navigator.clipboard.writeText(value);
-      if (button) {
-        button.textContent = 'Copied!';
-        setTimeout(() => { button.textContent = defaultLabel; }, 1500);
-      }
-      showToast('Copied to clipboard.', 'success');
-    } catch {
+    const copied = await writeClipboardText(value);
+    if (!copied) {
       showToast('Clipboard access was unavailable.', 'error');
+      return;
     }
+    if (button) {
+      button.textContent = 'Copied!';
+      setTimeout(() => { button.textContent = defaultLabel; }, 1500);
+    }
+    showToast('Copied to clipboard.', 'success');
   }
 
   function downloadQrPng(payload, filename) {
@@ -1889,6 +1933,7 @@ const BitMaskApp = (() => {
     }
     $('#connected-peer-id').textContent = formatPeerId(remotePeerId);
     window.BitMaskTheme?.renderPeerSeal($('#chat-peer-seal'), remotePeerId);
+    updateChatSafetyStrip();
     $('#messages-container').innerHTML = `
       <div class="initial-session-banner">
         <div class="session-banner-icon">
@@ -1926,6 +1971,7 @@ const BitMaskApp = (() => {
     connectedPeerPublicKey = null;
     updateMemberCount(groupMembers.size);
     updateRoomControlsUI();
+    updateChatSafetyStrip();
     $('#messages-container').innerHTML = `
       <div class="initial-session-banner">
         <div class="session-banner-icon">
@@ -1952,6 +1998,7 @@ const BitMaskApp = (() => {
     peerNicknames.clear();
     isGroupChat = false;
     groupKey = null;
+    updateChatSafetyStrip();
     roomCode = null;
     isHost = false;
     roomHostPeerId = null;
@@ -2087,7 +2134,7 @@ const BitMaskApp = (() => {
 
     const meta = createMessageMeta(ttl, type);
     el.appendChild(content);
-    appendMessageActions(el, msgId, text);
+    appendMessageActions(el, msgId, text, { copyable: true });
     el.appendChild(meta.el);
 
     container.appendChild(el);
@@ -2247,7 +2294,7 @@ const BitMaskApp = (() => {
 
     const meta = createMessageMeta(ttl, type);
     el.appendChild(bubble);
-    appendMessageActions(el, msgId, metadata.name);
+    appendMessageActions(el, msgId, metadata.name, { copyable: false });
     el.appendChild(meta.el);
 
     container.appendChild(el);
@@ -2269,7 +2316,165 @@ const BitMaskApp = (() => {
     return reference;
   }
 
-  function appendMessageActions(el, msgId, text) {
+  const REACTION_OPTIONS = [
+    { emoji: '👍', name: 'Like' },
+    { emoji: '🤝', name: 'Agree' },
+    { emoji: '🙏', name: 'Thanks' },
+  ];
+
+  const LEGACY_REACTION_MAP = {
+    Like: '👍',
+    Agree: '🤝',
+    Thanks: '🙏',
+    Heart: '❤️',
+  };
+
+  function normalizeReactionEmoji(label) {
+    const value = String(label || '').trim();
+    return LEGACY_REACTION_MAP[value] || value;
+  }
+
+  function ensureSwipeReplyBadge(el) {
+    if (!el || el.classList.contains('system')) return null;
+    let badge = el.querySelector('.swipe-reply-badge');
+    if (badge) return badge;
+    badge = document.createElement('span');
+    badge.className = 'swipe-reply-badge';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>';
+    el.appendChild(badge);
+    return badge;
+  }
+
+  /**
+   * Bind 1:1 pointer swipe-right gesture on touch/pen message bubbles to trigger Reply.
+   */
+  function setupMessageSwipeToReply() {
+    const container = $('#messages-container');
+    if (!container || container.dataset.swipeBound === 'true') return;
+    container.dataset.swipeBound = 'true';
+
+    const SWIPE_SLOP = 8;
+    const REPLY_THRESHOLD = 52;
+    const LINEAR_CAP = 48;
+    const MAX_DRAG = 84;
+    let activeSwipe = null;
+
+    const resetSwipeVisuals = (swipe) => {
+      const { bubble, badge } = swipe;
+      bubble.classList.remove('is-swiping');
+      // Flush layout before clearing inline transform so release animates via CSS transition.
+      void bubble.offsetWidth;
+      bubble.style.transform = '';
+      if (badge) {
+        badge.style.opacity = '';
+        badge.style.transform = '';
+        badge.classList.remove('is-ready');
+      }
+    };
+
+    container.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      if (event.button && event.button !== 0) return;
+
+      const bubble = event.target.closest('.message:not(.system)');
+      const msgId = bubble?.dataset.messageId;
+      if (!bubble || !msgId) return;
+      if (event.target.closest('button, a, input, textarea, select, [data-message-action], video, audio')) return;
+
+      activeSwipe = {
+        pointerId: event.pointerId,
+        bubble,
+        msgId,
+        badge: ensureSwipeReplyBadge(bubble),
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastTime: performance.now(),
+        vx: 0,
+        tx: 0,
+        locked: null,
+        crossed: false,
+      };
+    });
+
+    container.addEventListener('pointermove', (event) => {
+      if (!activeSwipe || event.pointerId !== activeSwipe.pointerId) return;
+      const dx = event.clientX - activeSwipe.startX;
+      const dy = event.clientY - activeSwipe.startY;
+
+      if (!activeSwipe.locked) {
+        if (Math.abs(dy) > SWIPE_SLOP && Math.abs(dy) > Math.abs(dx)) {
+          activeSwipe.locked = 'y';
+          return;
+        }
+        if (dx > SWIPE_SLOP && dx > Math.abs(dy) * 1.2) {
+          activeSwipe.locked = 'x';
+          activeSwipe.bubble.classList.add('is-swiping');
+          try { activeSwipe.bubble.setPointerCapture?.(event.pointerId); } catch {}
+        } else {
+          return;
+        }
+      }
+
+      if (activeSwipe.locked !== 'x') return;
+
+      const now = performance.now();
+      const dt = Math.max(1, now - activeSwipe.lastTime);
+      activeSwipe.vx = (event.clientX - activeSwipe.lastX) / dt;
+      activeSwipe.lastX = event.clientX;
+      activeSwipe.lastTime = now;
+
+      const raw = Math.max(0, dx);
+      const tx = raw <= LINEAR_CAP
+        ? raw
+        : Math.min(MAX_DRAG, LINEAR_CAP + (raw - LINEAR_CAP) * 0.28);
+      activeSwipe.tx = tx;
+      activeSwipe.bubble.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+
+      const ready = tx >= REPLY_THRESHOLD;
+      if (ready && !activeSwipe.crossed) {
+        activeSwipe.crossed = true;
+        try { navigator.vibrate?.(10); } catch {}
+      } else if (!ready) {
+        activeSwipe.crossed = false;
+      }
+
+      if (activeSwipe.badge) {
+        const progress = Math.min(1, tx / REPLY_THRESHOLD);
+        const scale = 0.75 + 0.25 * progress;
+        activeSwipe.badge.style.opacity = progress.toFixed(2);
+        activeSwipe.badge.style.transform = `translate3d(0, -50%, 0) scale(${scale.toFixed(3)})`;
+        activeSwipe.badge.classList.toggle('is-ready', ready);
+      }
+    });
+
+    const finishSwipe = (event, cancelled) => {
+      if (!activeSwipe || event.pointerId !== activeSwipe.pointerId) return;
+      const swipe = activeSwipe;
+      activeSwipe = null;
+
+      try {
+        if (swipe.bubble.hasPointerCapture?.(event.pointerId)) {
+          swipe.bubble.releasePointerCapture(event.pointerId);
+        }
+      } catch {}
+
+      if (swipe.locked !== 'x') return;
+      resetSwipeVisuals(swipe);
+
+      if (!cancelled && (swipe.tx >= REPLY_THRESHOLD || (swipe.tx >= 26 && swipe.vx >= 0.45))) {
+        beginReply(swipe.msgId);
+      }
+    };
+
+    container.addEventListener('pointerup', (event) => finishSwipe(event, false));
+    container.addEventListener('pointercancel', (event) => finishSwipe(event, true));
+  }
+
+  function appendMessageActions(el, msgId, text, options = {}) {
+    ensureSwipeReplyBadge(el);
+
     const actions = document.createElement('div');
     actions.className = 'message-actions';
 
@@ -2281,18 +2486,53 @@ const BitMaskApp = (() => {
     replyButton.textContent = 'Reply';
     actions.appendChild(replyButton);
 
-    for (const label of ['Like', 'Agree', 'Thanks']) {
+    if (options.copyable !== false && typeof text === 'string' && text.length > 0) {
+      const copyButton = document.createElement('button');
+      copyButton.type = 'button';
+      copyButton.className = 'message-action';
+      copyButton.dataset.messageAction = 'copy';
+      copyButton.setAttribute('aria-label', 'Copy message text');
+      copyButton.textContent = 'Copy';
+      actions.appendChild(copyButton);
+    }
+
+    for (const option of REACTION_OPTIONS) {
       const reactionButton = document.createElement('button');
       reactionButton.type = 'button';
-      reactionButton.className = 'message-action';
+      reactionButton.className = 'message-action is-emoji';
       reactionButton.dataset.messageAction = 'reaction';
-      reactionButton.dataset.reaction = label;
-      reactionButton.setAttribute('aria-label', `${label} this message`);
-      reactionButton.textContent = label;
+      reactionButton.dataset.reaction = option.emoji;
+      reactionButton.title = option.name;
+      reactionButton.setAttribute('aria-label', `React with ${option.name}`);
+      reactionButton.textContent = option.emoji;
       actions.appendChild(reactionButton);
     }
 
     el.appendChild(actions);
+  }
+
+  async function copyMessageText(msgId, button) {
+    const message = messageRegistry.get(msgId);
+    const text = message?.text;
+    if (!text) {
+      showToast('Nothing to copy.', 'warning');
+      return;
+    }
+    const copied = await writeClipboardText(text);
+    if (!copied) {
+      showToast('Clipboard access was unavailable.', 'error');
+      return;
+    }
+    if (button) {
+      button.classList.add('is-copied');
+      button.textContent = 'Copied';
+      clearTimeout(button._copyResetTimer);
+      button._copyResetTimer = setTimeout(() => {
+        button.classList.remove('is-copied');
+        button.textContent = 'Copy';
+      }, 1500);
+    }
+    showToast('Message copied.', 'success');
   }
 
   function beginReply(msgId) {
@@ -2317,12 +2557,13 @@ const BitMaskApp = (() => {
 
   async function sendReaction(targetId, label) {
     const key = isGroupChat ? groupKey : sharedKey;
-    if (!key || !currentRoomId || !label) return;
+    const emoji = normalizeReactionEmoji(label);
+    if (!key || !currentRoomId || !emoji) return;
     try {
-      const payload = JSON.stringify({ kind: 'reaction', targetId, label });
+      const payload = JSON.stringify({ kind: 'reaction', targetId, label: emoji });
       const { cipher, nonce } = await BitMaskCrypto.encrypt(key, payload);
       await BitMaskSocket.sendMessage(currentRoomId, cipher, nonce, messageTTL);
-      applyReaction(targetId, label, messageTTL);
+      applyReaction(targetId, emoji, messageTTL);
       BitMaskSound.playOutgoing();
     } catch (err) {
       showToast('Failed to send reaction: ' + err.message, 'error');
@@ -2331,7 +2572,8 @@ const BitMaskApp = (() => {
 
   function applyReaction(targetId, label, ttl) {
     const message = messageRegistry.get(targetId);
-    if (!message?.element || !label) return;
+    const emoji = normalizeReactionEmoji(label);
+    if (!message?.element || !emoji) return;
 
     let reactions = message.element.querySelector('.message-reactions');
     if (!reactions) {
@@ -2342,7 +2584,8 @@ const BitMaskApp = (() => {
 
     const chip = document.createElement('span');
     chip.className = 'message-reaction-chip';
-    chip.textContent = label;
+    chip.textContent = emoji;
+    chip.setAttribute('aria-label', emoji);
     reactions.appendChild(chip);
     const reactionTtl = Number(ttl) || messageTTL;
     if (reactionTtl > 0) setTimeout(() => chip.remove(), reactionTtl);
@@ -2528,6 +2771,38 @@ const BitMaskApp = (() => {
       label.textContent = 'Reconnecting…';
     } else {
       label.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+    }
+  }
+
+  async function updateChatSafetyStrip() {
+    const strip = $('#chat-safety-strip');
+    const emojisEl = $('#chat-safety-emojis');
+    if (!strip || !emojisEl) return;
+
+    const key = isGroupChat ? groupKey : sharedKey;
+    if (!key || !BitMaskCrypto?.deriveSafetyEmojis) {
+      emojisEl.textContent = '';
+      strip.classList.add('hidden');
+      return;
+    }
+
+    try {
+      const result = await BitMaskCrypto.deriveSafetyEmojis(key);
+      if (!result?.sequence) {
+        emojisEl.textContent = '';
+        strip.classList.add('hidden');
+        return;
+      }
+      emojisEl.textContent = result.sequence;
+      strip.setAttribute(
+        'aria-label',
+        `Session key safety emojis: ${result.sequence}. Compare aloud on a call to confirm zero interception.`
+      );
+      strip.classList.remove('hidden');
+    } catch (err) {
+      console.warn('[BitMask] Failed to derive safety emojis:', err);
+      emojisEl.textContent = '';
+      strip.classList.add('hidden');
     }
   }
 
